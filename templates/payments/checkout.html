@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>পেমেন্ট · {{ p.merchant.name }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EEF0F4; --card:#FFFFFF; --ink:#1A1D26; --muted:#667085; --line:#E3E6EC;
+  --bkash:#E2136E; --nagad:#F26B21; --rocket:#8C3494; --ok:#12805C; --err:#C0352B;
+  --accent:#1A1D26;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#12141A; --card:#1B1E27; --ink:#F1F3F7; --muted:#9AA3B2; --line:#2B303C;}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif;
+  font-size:16px;line-height:1.55;min-height:100vh;display:flex;justify-content:center;padding:20px 14px 40px}
+main{width:100%;max-width:440px}
+.card{background:var(--card);border-radius:18px;padding:22px;border:1px solid var(--line)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;color:var(--muted);font-size:14px}
+.amount{font-size:44px;font-weight:700;letter-spacing:-.5px;margin:6px 0 2px;color:var(--accent);transition:color .2s}
+.order{color:var(--muted);font-size:14px;margin-bottom:18px}
+h2{font-size:15px;font-weight:600;margin:20px 0 10px}
+.methods{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.m{border:2px solid var(--line);background:transparent;color:var(--ink);border-radius:14px;padding:14px 6px;font:inherit;
+  font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px}
+.m i{width:30px;height:30px;border-radius:9px;display:block}
+.m[data-m=bkash] i{background:var(--bkash)} .m[data-m=nagad] i{background:var(--nagad)} .m[data-m=rocket] i{background:var(--rocket)}
+.m[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.m:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 50%,transparent);outline-offset:2px}
+.m[disabled]{opacity:.4;cursor:not-allowed}
+.send{border-radius:14px;padding:16px;background:color-mix(in srgb,var(--accent) 9%,transparent);margin-top:14px}
+.send p{margin:0 0 6px;color:var(--muted);font-size:14px}
+.num{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.num b{font-size:24px;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.copy{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:7px 14px;font:inherit;font-size:14px;cursor:pointer}
+label{display:block;font-size:14px;font-weight:500;margin:14px 0 6px}
+input{width:100%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:13px 14px;font:inherit;font-size:17px}
+input:focus{border-color:var(--accent);outline:none}
+.hint{font-size:13px;color:var(--muted);margin-top:5px}
+.go{width:100%;margin-top:20px;border:0;border-radius:14px;padding:15px;font:inherit;font-size:17px;font-weight:600;color:#fff;background:var(--accent);cursor:pointer}
+.go[disabled]{opacity:.55;cursor:wait}
+.err{color:var(--err);font-size:14px;margin-top:12px;min-height:1.2em}
+.panel{text-align:center;padding:18px 4px 6px}
+.panel h1{font-size:22px;margin:14px 0 6px}
+.panel p{color:var(--muted);margin:0}
+.dot{width:58px;height:58px;border-radius:50%;margin:0 auto;display:grid;place-items:center;color:#fff;font-size:30px}
+.spin{width:46px;height:46px;border-radius:50%;margin:6px auto;border:4px solid var(--line);border-top-color:var(--accent);animation:r 1s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.spin{animation-duration:3s}}
+.link{display:inline-block;margin-top:18px;background:var(--ok);color:#fff;text-decoration:none;padding:13px 22px;border-radius:12px;font-weight:600}
+.timer{font-variant-numeric:tabular-nums}
+.foot{text-align:center;color:var(--muted);font-size:13px;margin-top:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<div class="card">
+  <div class="top"><span>{{ p.merchant.name }}</span><span class="timer" id="timer" hidden></span></div>
+  <div class="amount">৳{{ p.amount|floatformat:"-2" }}</div>
+  <div class="order">অর্ডার {{ p.order_ref }}</div>
+
+  <section id="form-view">
+    <h2>কিসে পাঠাবেন?</h2>
+    <div class="methods" role="group" aria-label="পেমেন্ট মেথড">
+      {% for key, label in methods %}
+      <button type="button" class="m" data-m="{{ key }}" aria-pressed="false" {% if key not in numbers %}disabled{% endif %}><i></i>{{ label }}</button>
+      {% endfor %}
+    </div>
+
+    <div id="details" hidden>
+      <div class="send">
+        <p>এই নাম্বারে <b id="amt"></b> <span id="ptype"></span> করুন</p>
+        <div class="num"><b id="pnum"></b><button type="button" class="copy" id="copy">কপি</button></div>
+      </div>
+      <form id="f" autocomplete="off">
+        <label for="snd">যে নাম্বার থেকে পাঠিয়েছেন</label>
+        <input id="snd" inputmode="numeric" maxlength="14" placeholder="01XXXXXXXXX" {% if require_sender %}required{% endif %}>
+        <label for="trx">Transaction ID (TrxID)</label>
+        <input id="trx" maxlength="30" placeholder="যেমন 8N7A6D5EXX" required style="text-transform:uppercase">
+        <div class="hint">টাকা পাঠানোর পর SMS-এ TrxID পাবেন।</div>
+        <button class="go" id="go" type="submit">পেমেন্ট নিশ্চিত করুন</button>
+        <div class="err" id="err" role="alert"></div>
+      </form>
+    </div>
+  </section>
+
+  <section id="wait-view" class="panel" hidden>
+    <div class="spin"></div>
+    <h1>পেমেন্ট যাচাই হচ্ছে</h1>
+    <p>পেজটি খোলা রাখুন, কয়েক সেকেন্ড লাগতে পারে।</p>
+    <p id="wnote" style="margin-top:10px;color:var(--err)"></p>
+  </section>
+
+  <section id="ok-view" class="panel" hidden>
+    <div class="dot" style="background:var(--ok)">✓</div>
+    <h1>পেমেন্ট সফল হয়েছে</h1>
+    <p>ধন্যবাদ। আপনার পেমেন্ট নিশ্চিত হয়েছে।</p>
+    <a id="back" class="link" href="#" hidden>সাইটে ফিরে যান</a>
+  </section>
+
+  <section id="review-view" class="panel" hidden>
+    <div class="dot" style="background:var(--nagad)">!</div>
+    <h1>পেমেন্ট রিভিউতে আছে</h1>
+    <p>অ্যামাউন্ট বড় হওয়ায় আমরা যাচাই করে নিশ্চিত করব।</p>
+  </section>
+
+  <section id="exp-view" class="panel" hidden>
+    <div class="dot" style="background:var(--err)">×</div>
+    <h1>সময় শেষ</h1>
+    <p>এই পেমেন্টের সময় শেষ হয়ে গেছে। টাকা পাঠিয়ে থাকলে সাপোর্টে TrxID জানান।</p>
+  </section>
+</div>
+<div class="foot">নিরাপদ পেমেন্ট · {{ p.invoice_id }}</div>
+</main>
+
+{{ numbers|json_script:"numbers" }}
+{{ state|json_script:"state" }}
+<script>
+const NUMBERS = JSON.parse(document.getElementById('numbers').textContent);
+let state = JSON.parse(document.getElementById('state').textContent);
+const CSRF = "{{ csrf_token }}";
+const BASE = "/pay/{{ p.invoice_id }}/";
+const COLORS = {bkash:'var(--bkash)', nagad:'var(--nagad)', rocket:'var(--rocket)'};
+const AMOUNT = "{{ p.amount|floatformat:'-2' }}";
+const $ = id => document.getElementById(id);
+let method = null, poll = null;
+
+function show(view){
+  for (const v of ['form-view','wait-view','ok-view','review-view','exp-view']) $(v).hidden = (v !== view);
+}
+function render(){
+  if (state.status === 'paid'){ stop(); show('ok-view');
+    if (state.return_url){ $('back').href = state.return_url; $('back').hidden = false; setTimeout(()=>location.href = state.return_url, 4000); }
+  } else if (state.status === 'review'){ stop(); show('review-view'); }
+  else if (state.status === 'expired'){ stop(); show('exp-view'); }
+}
+function stop(){ if (poll){ clearInterval(poll); poll = null; } $('timer').hidden = true; }
+
+document.querySelectorAll('.m').forEach(b => b.addEventListener('click', () => {
+  method = b.dataset.m;
+  document.querySelectorAll('.m').forEach(x => x.setAttribute('aria-pressed', x === b));
+  document.documentElement.style.setProperty('--accent', COLORS[method]);
+  const n = NUMBERS[method];
+  $('pnum').textContent = n.number;
+  $('ptype').textContent = n.type === 'Agent' ? '(Cash In)' : '(Send Money)';
+  $('amt').textContent = '৳' + AMOUNT;
+  $('details').hidden = false;
+}));
+
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('pnum').textContent); $('copy').textContent = 'কপি হয়েছে'; setTimeout(()=>$('copy').textContent='কপি', 1500); } catch(e){}
+});
+
+async function check(){
+  try {
+    const r = await fetch(BASE + 'status/'); state = await r.json(); $('wnote').textContent = state.note || ''; render();
+  } catch(e){}
+}
+function startPolling(){ show('wait-view'); if (!poll) poll = setInterval(check, 3000); }
+
+$('f').addEventListener('submit', async e => {
+  e.preventDefault(); $('err').textContent = ''; $('go').disabled = true;
+  try {
+    const r = await fetch(BASE + 'submit/', {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
+      body: JSON.stringify({method, trx_id: $('trx').value, sender_number: $('snd').value})});
+    const d = await r.json();
+    if (!d.ok){ $('err').textContent = d.error || 'কিছু একটা সমস্যা হয়েছে'; return; }
+    state = d; $('wnote').textContent = d.note || '';
+    if (state.status === 'pending') startPolling(); else render();
+  } catch(err){ $('err').textContent = 'নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন'; }
+  finally { $('go').disabled = false; }
+});
+
+// কাউন্টডাউন
+(function(){
+  const end = new Date(state.expires_at).getTime(), t = $('timer');
+  if (state.status !== 'pending') return;
+  t.hidden = false;
+  const tick = () => { const s = Math.max(0, Math.floor((end - Date.now())/1000));
+    t.textContent = 'সময় বাকি ' + String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+    if (s === 0 && state.status === 'pending') check(); };
+  tick(); setInterval(tick, 1000);
+})();
+render();
+</script>
+</body>
+</html>
